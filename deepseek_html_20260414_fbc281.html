@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>小丸子的菜谱 · 点餐助手</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* 全局动态字体变量 */
+        :root {
+            --primary-color: #ff6b4a;
+            --primary-dark: #e55a3c;
+            --bg-app: #ffffff;
+            --bg-overlay: rgba(0,0,0,0.3);
+            --header-font-size: 18px;
+            --header-color: white;
+            --base-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            --base-font-size: 14px;
+            --base-text-color: #1f2d3d;
+        }
+        body {
+            font-family: var(--base-font-family);
+            font-size: var(--base-font-size);
+            color: var(--base-text-color);
+            background-color: #f5f5f5;
+        }
+        .app-container {
+            max-width: 500px;
+            margin: 0 auto;
+            background: var(--bg-app);
+            min-height: 100vh;
+            position: relative;
+            box-shadow: 0 0 20px rgba(0,0,0,0.05);
+            transition: background 0.2s;
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            font-family: var(--base-font-family);
+            color: var(--base-text-color);
+        }
+        .bg-mask {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--bg-overlay);
+            pointer-events: none;
+            z-index: 1;
+        }
+        .app-container > * {
+            position: relative;
+            z-index: 2;
+        }
+        /* 头部导航 */
+        .nav-header {
+            background: var(--primary-color);
+            color: white;
+            padding: 12px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 20;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        .nav-header .title {
+            font-size: var(--header-font-size);
+            color: var(--header-color);
+            font-weight: 700;
+            letter-spacing: 1px;
+            transition: 0.2s;
+        }
+        .nav-header .nav-buttons {
+            display: flex;
+            flex-direction: row;
+            flex-wrap: nowrap;
+            gap: 8px;
+        }
+        .nav-header .nav-btn {
+            background: rgba(255,255,255,0.2);
+            padding: 6px 12px;
+            border-radius: 30px;
+            font-size: calc(var(--base-font-size) - 1px);
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        /* 左右布局 */
+        .menu-layout {
+            display: flex;
+            min-height: calc(100vh - 52px - 60px);
+            position: relative;
+        }
+        .category-sidebar {
+            width: 100px;
+            background: rgba(254, 250, 248, 0.9);
+            backdrop-filter: blur(2px);
+            border-right: 1px solid #ffe0d0;
+            padding: 12px 0;
+            position: sticky;
+            top: 52px;
+            height: calc(100vh - 52px - 60px);
+            overflow-y: auto;
+        }
+        .category-item {
+            padding: 12px 6px;
+            text-align: center;
+            font-size: calc(var(--base-font-size) - 1px);
+            font-weight: 500;
+            color: #5a5e6a;
+            cursor: pointer;
+            border-left: 3px solid transparent;
+            word-break: break-word;
+        }
+        .category-item.active {
+            background: rgba(255, 240, 232, 0.8);
+            color: var(--primary-color);
+            border-left-color: var(--primary-color);
+            font-weight: 600;
+        }
+        .dishes-area {
+            flex: 1;
+            padding: 12px 12px 70px 12px;
+            overflow-y: auto;
+            background: rgba(255,255,255,0.85);
+            backdrop-filter: blur(1px);
+        }
+        .dish-card {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+            display: flex;
+            gap: 12px;
+            padding: 10px;
+            border: 1px solid #f0eef2;
+            cursor: pointer;
+            align-items: center;
+        }
+        .dish-img {
+            width: 65px;
+            height: 65px;
+            border-radius: 14px;
+            object-fit: cover;
+            background: #f5f5f5;
+        }
+        .dish-info {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .dish-name {
+            font-size: calc(var(--base-font-size) + 2px);
+            font-weight: 700;
+            color: #2d2f36;
+        }
+        .dish-category {
+            font-size: calc(var(--base-font-size) - 2px);
+            color: var(--primary-color);
+            background: #fff1e8;
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 20px;
+            margin-top: 4px;
+            width: fit-content;
+        }
+        .dish-price {
+            font-size: calc(var(--base-font-size) + 1px);
+            font-weight: 700;
+            color: var(--primary-color);
+            margin-top: 5px;
+        }
+        .add-btn {
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 6px 14px;
+            border-radius: 40px;
+            font-size: calc(var(--base-font-size) - 1px);
+            font-weight: 600;
+            cursor: pointer;
+            flex-shrink: 0;
+            min-width: 64px;
+            text-align: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            transition: 0.1s;
+        }
+        .add-btn:active {
+            transform: scale(0.96);
+            background: var(--primary-dark);
+        }
+        /* 底部购物车栏 */
+        .cart-bar {
+            position: fixed;
+            bottom: 8px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: calc(100% - 24px);
+            max-width: 476px;
+            background: rgba(30, 31, 40, 0.95);
+            backdrop-filter: blur(10px);
+            color: white;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 18px;
+            border-radius: 40px;
+            z-index: 30;
+            cursor: pointer;
+            font-size: calc(var(--base-font-size) - 1px);
+        }
+        .cart-total-price {
+            font-size: calc(var(--base-font-size) + 4px);
+            font-weight: 800;
+            color: #ffc107;
+        }
+        .cart-count {
+            background: var(--primary-color);
+            padding: 2px 8px;
+            border-radius: 30px;
+            font-size: calc(var(--base-font-size) - 2px);
+        }
+        .cart-drawer {
+            position: fixed;
+            bottom: 68px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: calc(100% - 24px);
+            max-width: 476px;
+            background: white;
+            border-radius: 28px;
+            box-shadow: 0 -5px 25px rgba(0,0,0,0.15);
+            z-index: 35;
+            max-height: 60vh;
+            overflow-y: auto;
+            padding: 16px;
+            font-size: var(--base-font-size);
+        }
+        /* 订单页面 */
+        .orders-page {
+            padding: 16px;
+            padding-bottom: 30px;
+            min-height: calc(100vh - 56px);
+            background: rgba(254, 250, 248, 0.95);
+        }
+        .order-item {
+            background: white;
+            border-radius: 20px;
+            margin-bottom: 12px;
+            padding: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+        }
+        .delete-order-btn {
+            background: none;
+            border: none;
+            font-size: 18px;
+            cursor: pointer;
+            color: #ff6b4a;
+            padding: 0 6px;
+        }
+        /* 支付成功页面 */
+        .payment-success-page {
+            padding: 24px 20px;
+            min-height: calc(100vh - 56px);
+            background: rgba(254, 250, 248, 0.95);
+            display: flex;
+            flex-direction: column;
+        }
+        .success-icon {
+            font-size: 72px;
+            text-align: center;
+            margin: 20px 0;
+        }
+        .success-title {
+            font-size: 24px;
+            font-weight: 700;
+            color: #4caf50;
+            text-align: center;
+            margin-bottom: 8px;
+        }
+        .order-info-card {
+            background: white;
+            border-radius: 28px;
+            padding: 20px;
+            margin: 20px 0;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+        }
+        .order-info-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        .order-info-row:last-child {
+            border-bottom: none;
+        }
+        /* 菜品明细样式 */
+        .dish-detail-title {
+            font-weight: 600;
+            margin: 12px 0 8px 0;
+            font-size: calc(var(--base-font-size) + 1px);
+            color: var(--primary-color);
+        }
+        .dish-detail-item {
+            display: flex;
+            justify-content: space-between;
+            font-size: calc(var(--base-font-size) - 1px);
+            padding: 6px 0;
+            border-bottom: 1px dashed #eee;
+        }
+        .dish-detail-name {
+            flex: 2;
+        }
+        .dish-detail-qty {
+            flex: 1;
+            text-align: center;
+        }
+        .dish-detail-price {
+            flex: 1;
+            text-align: right;
+        }
+        .dish-detail-subtotal {
+            flex: 1;
+            text-align: right;
+            font-weight: 500;
+            color: var(--primary-color);
+        }
+        .total-amount-row {
+            margin-top: 12px;
+            padding-top: 8px;
+            font-weight: 700;
+            font-size: calc(var(--base-font-size) + 2px);
+            border-top: 1px solid #e0e0e0;
+            display: flex;
+            justify-content: space-between;
+        }
+        .custom-slogan {
+            text-align: center;
+            font-size: 16px;
+            color: var(--primary-color);
+            font-style: italic;
+            margin-top: 20px;
+            padding: 12px;
+            background: #fff1e8;
+            border-radius: 40px;
+        }
+        .back-home-btn {
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 14px;
+            border-radius: 40px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+        /* 支付弹窗样式 */
+        .payment-modal {
+            background: white;
+            width: 85%;
+            max-width: 340px;
+            border-radius: 32px;
+            padding: 24px 20px;
+            text-align: center;
+        }
+        .payment-options {
+            display: flex;
+            justify-content: space-around;
+            margin: 20px 0;
+            gap: 20px;
+        }
+        .payment-option {
+            flex: 1;
+            background: #f5f5f5;
+            border-radius: 20px;
+            padding: 12px;
+            cursor: pointer;
+            transition: 0.1s;
+            text-align: center;
+        }
+        .payment-option:active {
+            background: #e0e0e0;
+        }
+        .payment-option span {
+            font-size: 32px;
+            display: block;
+        }
+        .payment-option p {
+            margin-top: 6px;
+            font-size: 14px;
+            font-weight: 500;
+        }
+        /* 模态框通用 */
+        .modal-mask {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+        }
+        .style-modal, .category-modal {
+            background: white;
+            width: 85%;
+            max-width: 380px;
+            border-radius: 32px;
+            padding: 20px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        .input-group {
+            margin-bottom: 16px;
+        }
+        .input-group label {
+            font-size: calc(var(--base-font-size) - 1px);
+            font-weight: 500;
+            display: block;
+            margin-bottom: 6px;
+        }
+        .input-group input, .input-group select, .input-group textarea {
+            width: 100%;
+            padding: 10px;
+            border-radius: 30px;
+            border: 1px solid #e2e2e2;
+            font-family: var(--base-font-family);
+            font-size: var(--base-font-size);
+        }
+        .btn-primary {
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 10px;
+            border-radius: 40px;
+            font-weight: 600;
+            width: 100%;
+            cursor: pointer;
+            font-size: var(--base-font-size);
+        }
+        .btn-small {
+            background: #f0f0f0;
+            padding: 6px 12px;
+            border-radius: 40px;
+            font-size: calc(var(--base-font-size) - 2px);
+            border: none;
+            cursor: pointer;
+        }
+        .flex-between {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .toast {
+            position: fixed;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.75);
+            color: white;
+            padding: 6px 16px;
+            border-radius: 40px;
+            font-size: calc(var(--base-font-size) - 1px);
+            z-index: 200;
+        }
+        .category-item-manage {
+            background: #f9f9f9;
+            border-radius: 40px;
+            padding: 8px 12px;
+            margin-bottom: 8px;
+        }
+        hr { margin: 12px 0; }
+        .paid-badge {
+            background: #4caf50;
+            color: white;
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 20px;
+            margin-left: 8px;
+        }
+        .unpaid-badge {
+            background: #ff9800;
+            color: white;
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 20px;
+            margin-left: 8px;
+        }
+    </style>
+</head>
+<body>
+<div id="app">
+    <div class="app-container" :style="bgImageStyle">
+        <div class="bg-mask" v-if="bgOpacity > 0" :style="{ background: `rgba(0,0,0,${bgOpacity})` }"></div>
+        <div class="nav-header">
+            <span class="title" :style="{ fontSize: titleFontSize + 'px', color: titleColor }">{{ customTitle }}</span>
+            <div class="nav-buttons">
+                <div class="nav-btn" @click="currentPage = 'orders'">📜 订单</div>
+                <div class="nav-btn" @click="currentPage = (currentPage === 'admin' ? 'menu' : 'admin')">⚙️ 管理</div>
+            </div>
+        </div>
+
+        <!-- 菜单页面 -->
+        <div v-if="currentPage === 'menu'">
+            <div class="menu-layout">
+                <div class="category-sidebar">
+                    <div v-for="cat in categoryList" :key="cat.value" class="category-item" :class="{active: selectedCategory === cat.value}" @click="selectedCategory = cat.value">
+                        {{ cat.label }}
+                    </div>
+                </div>
+                <div class="dishes-area">
+                    <div class="dishes-grid">
+                        <div v-for="dish in filteredDishes" :key="dish.id" class="dish-card" @click="showDetailModal(dish)">
+                            <img class="dish-img" :src="dish.imageData || dish.imageUrl || 'https://picsum.photos/65/65?random=1'" :alt="dish.name" @error="e => e.target.src='https://picsum.photos/65/65?random=1'">
+                            <div class="dish-info">
+                                <div class="dish-name">{{ dish.name }}</div>
+                                <div class="dish-category">{{ getCategoryLabel(dish.category) }}</div>
+                                <div class="dish-price">¥{{ dish.price }}</div>
+                            </div>
+                            <button class="add-btn" @click.stop="openAddToCart(dish)">点单</button>
+                        </div>
+                        <div v-if="filteredDishes.length === 0" style="text-align:center; padding: 40px; color:#999;">暂无菜品，去管理页添加吧~</div>
+                    </div>
+                </div>
+            </div>
+            <div class="cart-bar" @click="toggleCartDrawer">
+                <div class="cart-info"><span>🛒</span><span class="cart-count">{{ cartTotalCount }}件</span><span class="cart-total-price">¥{{ totalCartPrice }}</span></div>
+                <div style="font-size:12px;">▼ 查看</div>
+            </div>
+            <div v-if="showCartDrawer" class="cart-drawer">
+                <div class="flex-between"><span style="font-weight:700;">🛍️ 我的点单</span><button class="btn-small" @click="showCartDrawer = false">关闭</button></div>
+                <div v-if="cartItems.length === 0" style="text-align:center; padding: 30px;">空空如也</div>
+                <div v-else>
+                    <div v-for="(item, idx) in cartItems" :key="item.cartId" style="margin-bottom:12px; border-bottom:1px solid #eee;">
+                        <div class="flex-between"><span><strong>{{ item.name }}</strong> x{{ item.quantity }}</span><span style="color:var(--primary-color);">¥{{ (item.price*item.quantity).toFixed(2) }}</span></div>
+                        <div class="flex-between" style="margin-top:5px;">
+                            <select v-model="item.spicyLevel" @change="updateCartStorage" style="background:#f2f2f2; border-radius:20px; padding:2px 6px;"><option v-for="sp in spicyOptions" :value="sp">{{ sp }}</option></select>
+                            <div><button class="qty-btn" @click="changeQty(item, -1)">-</button><span style="margin:0 6px;">{{ item.quantity }}</span><button class="qty-btn" @click="changeQty(item, 1)">+</button><button class="drawer-delete" @click="removeCartItem(idx)" style="background:none; border:none;">🗑️</button></div>
+                        </div>
+                    </div>
+                    <div class="flex-between" style="margin:12px 0; font-weight:bold;"><span>合计</span><span style="color:var(--primary-color);">¥{{ totalCartPrice }}</span></div>
+                    <button class="cart-submit-btn" style="background:var(--primary-color); width:100%; padding:10px; border-radius:40px; border:none; color:white; font-weight:bold;" @click="showPaymentDialog">✅ 确认下单</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 管理页面 -->
+        <div v-if="currentPage === 'admin'" style="padding: 16px; padding-bottom: 30px;">
+            <div style="display: flex; gap: 12px; margin-bottom: 20px;">
+                <button class="btn-primary" style="background:#6c5ce7;" @click="showStyleModal = true">🎨 风格设计</button>
+                <button class="btn-primary" style="background:#3b82f6;" @click="showCategoryModal = true">📂 分类管理</button>
+            </div>
+            <div class="admin-form-card" style="background: #fffaf7; border-radius: 24px; padding: 16px; margin-bottom: 20px;">
+                <h4 style="margin-bottom: 12px;">➕ 添加新菜品</h4>
+                <div class="input-group"><label>菜名</label><input v-model="newDish.name" placeholder="例: 红烧肉"></div>
+                <div class="input-group"><label>价格(¥)</label><input type="number" v-model.number="newDish.price"></div>
+                <div class="input-group"><label>分类</label><select v-model="newDish.category"><option v-for="cat in categoryList.filter(c=>c.value!=='all')" :value="cat.value">{{ cat.label }}</option></select></div>
+                <div class="input-group"><label>图片</label><input type="file" accept="image/*" @change="onUploadImage($event, newDish)"><img v-if="newDish.imageData" :src="newDish.imageData" style="width:50px; height:50px; border-radius:10px; margin-top:5px;"></div>
+                <div class="input-group"><label>主要食材</label><input v-model="newDish.ingredients" placeholder="五花肉,冰糖"></div>
+                <button class="btn-primary" @click="addDishAdmin">✅ 添加</button>
+            </div>
+            <h4 style="margin: 8px 0;">📋 现有菜品</h4>
+            <div v-for="dish in dishes" :key="dish.id" style="background:white; border-radius:18px; padding:12px; margin-bottom:10px;">
+                <div class="flex-between"><strong>{{ dish.name }}</strong><span style="color:var(--primary-color);">¥{{ dish.price }}</span></div>
+                <div class="flex-between" style="margin-top:8px;">
+                    <input type="text" v-model="dish.price" style="width:65px; padding:4px; border-radius:30px; border:1px solid #ddd;" @change="updateDish(dish)">
+                    <select v-model="dish.category" @change="updateDish(dish)"><option v-for="cat in categoryList.filter(c=>c.value!=='all')" :value="cat.value">{{ cat.label }}</option></select>
+                    <button class="btn-small" @click="openImageUploadForDish(dish)">📷 换图</button>
+                    <button class="btn-small" @click="editIngredients(dish)">🥬 食材</button>
+                    <button class="btn-small" style="background:#ffe0dd;" @click="deleteDish(dish.id)">删</button>
+                </div>
+            </div>
+            <hr>
+            <div><div style="font-weight:600;">📦 批量导入JSON</div><textarea rows="2" v-model="importJsonText" style="width:100%; margin:8px 0; padding:8px; border-radius:16px;"></textarea><button class="btn-primary" style="background:#6c5ce7;" @click="importDishesJson">导入覆盖</button><button class="btn-primary" style="margin-top:8px; background:#4b7bec;" @click="exportDishesJson">导出</button></div>
+        </div>
+
+        <!-- 订单记录页面 -->
+        <div v-if="currentPage === 'orders'" class="orders-page">
+            <div class="flex-between" style="margin-bottom: 16px;"><h4>📜 历史订单</h4><button class="btn-small" style="background:#ff6b4a; color:white;" @click="deleteAllOrders" v-if="orderList.length">全部删除</button></div>
+            <div v-if="orderList.length === 0" style="text-align:center; padding: 50px;">暂无订单</div>
+            <div v-else>
+                <div v-for="order in orderList" :key="order.id" class="order-item">
+                    <div class="order-header">
+                        <span>🕒 {{ order.orderDate }}</span>
+                        <div>
+                            <span style="color:var(--primary-color); font-weight:700; margin-right:12px;">¥{{ order.totalAmount }}</span>
+                            <span :class="order.paymentStatus === 'paid' ? 'paid-badge' : 'unpaid-badge'">{{ order.paymentStatus === 'paid' ? '已支付' : '待支付' }}</span>
+                            <button class="delete-order-btn" @click="deleteSingleOrder(order.id)">🗑️</button>
+                        </div>
+                    </div>
+                    <div class="order-time" @click="order.expanded = !order.expanded" style="cursor:pointer;">{{ order.items.length }}件菜品 (点击展开)</div>
+                    <div v-if="order.expanded" class="order-detail" style="margin-top:10px; padding-top:10px; border-top:1px solid #ffd6c6;">
+                        <div v-for="(item, idx) in order.items" :key="idx" class="flex-between" style="margin-bottom:5px;">
+                            <span>{{ item.name }} x{{ item.quantity }} ({{ item.spicyLevel }})</span>
+                            <span>¥{{ (item.price * item.quantity).toFixed(2) }}</span>
+                        </div>
+                        <div v-if="order.paymentMethod" class="flex-between" style="margin-top:8px; font-size:12px; color:#666;">
+                            <span>支付方式: {{ order.paymentMethod === 'wechat' ? '微信支付' : '支付宝' }}</span>
+                            <span v-if="order.paymentTime">支付时间: {{ order.paymentTime }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 支付成功页面（含菜品明细） -->
+        <div v-if="currentPage === 'paymentSuccess'" class="payment-success-page">
+            <div class="success-icon">✅</div>
+            <div class="success-title">支付成功！</div>
+            <div class="order-info-card">
+                <div class="order-info-row"><span>订单号</span><span>{{ lastPaidOrder?.id || '—' }}</span></div>
+                <div class="order-info-row"><span>支付金额</span><span style="color:var(--primary-color); font-weight:700;">¥{{ lastPaidOrder?.totalAmount || '0.00' }}</span></div>
+                <div class="order-info-row"><span>支付方式</span><span>{{ lastPaidOrder?.paymentMethod === 'wechat' ? '微信支付' : '支付宝' }}</span></div>
+                <div class="order-info-row"><span>支付时间</span><span>{{ lastPaidOrder?.paymentTime || '—' }}</span></div>
+                
+                <!-- 菜品明细 -->
+                <div class="dish-detail-title">🍽️ 菜品明细</div>
+                <div class="dish-detail-item" style="font-weight:600; color:#666; border-bottom:1px solid #ddd;">
+                    <span class="dish-detail-name">菜品名称</span>
+                    <span class="dish-detail-qty">数量</span>
+                    <span class="dish-detail-price">单价</span>
+                    <span class="dish-detail-subtotal">小计</span>
+                </div>
+                <div v-for="(item, idx) in (lastPaidOrder?.items || [])" :key="idx" class="dish-detail-item">
+                    <span class="dish-detail-name">{{ item.name }} <span style="color:#999; font-size:12px;">({{ item.spicyLevel }})</span></span>
+                    <span class="dish-detail-qty">×{{ item.quantity }}</span>
+                    <span class="dish-detail-price">¥{{ item.price }}</span>
+                    <span class="dish-detail-subtotal">¥{{ (item.price * item.quantity).toFixed(2) }}</span>
+                </div>
+                <div class="total-amount-row">
+                    <span>合计</span>
+                    <span>¥{{ lastPaidOrder?.totalAmount || '0.00' }}</span>
+                </div>
+            </div>
+            <div class="custom-slogan">{{ customSlogan }}</div>
+            <button class="back-home-btn" @click="backToMenu">返回首页继续点餐</button>
+        </div>
+
+        <!-- 风格设计弹窗（含自定义标语） -->
+        <div v-if="showStyleModal" class="modal-mask" @click.self="showStyleModal = false">
+            <div class="style-modal">
+                <h4 style="margin-bottom: 16px;">🎨 自定义风格</h4>
+                <div class="input-group"><label>🍡 自定义标题</label><input type="text" v-model="customTitle" @input="saveCustomTitle"></div>
+                <div class="input-group"><label>📏 标题字体大小 (px)</label><input type="number" v-model.number="titleFontSize" @change="saveTitleFontSize" min="12" max="32"></div>
+                <div class="input-group"><label>🎨 标题颜色</label><input type="color" v-model="titleColor" @change="saveTitleColor"></div>
+                <div class="input-group"><label>🎨 主题色</label><input type="color" v-model="customThemeColor" @change="applyThemeColor"></div>
+                <div class="input-group"><label>💬 支付成功标语</label><input type="text" v-model="customSlogan" @input="saveCustomSlogan" placeholder="老板吃好喝好"></div>
+                <hr>
+                <h5 style="margin: 8px 0;">📝 全局字体设置</h5>
+                <div class="input-group"><label>字体类型</label><select v-model="baseFontFamily" @change="saveBaseFontFamily"><option value="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">系统默认</option><option value="'宋体', SimSun, serif">宋体</option><option value="'黑体', 'Microsoft YaHei', sans-serif">黑体</option><option value="'楷体', 'KaiTi', serif">楷体</option><option value="'Courier New', monospace">等宽字体</option></select></div>
+                <div class="input-group"><label>基础文字大小 (px)</label><input type="number" v-model.number="baseFontSize" @change="saveBaseFontSize" min="10" max="24" step="1"></div>
+                <div class="input-group"><label>基础文字颜色</label><input type="color" v-model="baseTextColor" @change="saveBaseTextColor"></div>
+                <hr>
+                <div class="input-group"><label>🖼️ 背景图片 (上传)</label><input type="file" accept="image/*" @change="uploadBgImage"><div v-if="bgImageData" style="width:60px; height:60px; background-size:cover; margin-top:6px;"></div><button class="btn-small" style="margin-top:6px;" @click="clearBgImage">清除背景</button></div>
+                <div class="input-group"><label>背景遮罩透明度</label><input type="range" min="0" max="0.8" step="0.05" v-model.number="bgOpacity" @change="saveBgSettings"></div>
+                <button class="btn-primary" @click="showStyleModal = false">完成</button>
+            </div>
+        </div>
+
+        <!-- 分类管理弹窗 -->
+        <div v-if="showCategoryModal" class="modal-mask" @click.self="showCategoryModal = false">
+            <div class="category-modal">
+                <h4 style="margin-bottom: 12px;">📂 分类管理</h4>
+                <div class="input-group"><label>新增分类名称</label><input v-model="newCategoryName" placeholder="例: 海鲜"></div>
+                <button class="btn-small" style="margin-bottom:12px;" @click="addCategory">➕ 添加分类</button>
+                <hr>
+                <div v-for="cat in categoryList" :key="cat.value" class="category-item-manage flex-between">
+                    <span>{{ cat.label }}</span>
+                    <div>
+                        <button class="btn-small" @click="editCategory(cat)">编辑</button>
+                        <button v-if="cat.value !== 'all'" class="btn-small" style="background:#ffe0dd;" @click="deleteCategory(cat.value)">删除</button>
+                        <span v-else style="color:#aaa; margin-left:8px;">(保留)</span>
+                    </div>
+                </div>
+                <button class="btn-primary" style="margin-top:12px;" @click="showCategoryModal = false">关闭</button>
+            </div>
+        </div>
+
+        <!-- 支付弹窗 -->
+        <div v-if="showPaymentModal" class="modal-mask" @click.self="showPaymentModal = false">
+            <div class="payment-modal">
+                <h3 style="margin-bottom: 8px;">💰 选择支付方式</h3>
+                <p style="font-size: 14px; color: #666;">订单金额: ¥{{ pendingOrderTotal }}</p>
+                <div class="payment-options">
+                    <div class="payment-option" @click="confirmPayment('wechat')">
+                        <span>💚</span>
+                        <p>微信支付</p>
+                    </div>
+                    <div class="payment-option" @click="confirmPayment('alipay')">
+                        <span>💙</span>
+                        <p>支付宝</p>
+                    </div>
+                </div>
+                <button class="btn-small" style="margin-top: 8px;" @click="showPaymentModal = false">取消</button>
+            </div>
+        </div>
+
+        <!-- 食材详情模态框 -->
+        <div v-if="detailModalVisible" class="modal-mask" @click.self="detailModalVisible=false">
+            <div class="modal-container" style="background:white; border-radius:28px; padding:24px; text-align:center; width:80%;">
+                <h3>{{ currentDishDetail?.name }}</h3>
+                <img :src="currentDishDetail?.imageData || currentDishDetail?.imageUrl || 'https://picsum.photos/100/100'" style="width:80px; height:80px; border-radius:40px; margin:12px 0;">
+                <div><strong>🥬 主要食材</strong><br>{{ currentDishDetail?.ingredients || '未填写' }}</div>
+                <button class="btn-small" style="background:var(--primary-color); color:white; margin-top:16px;" @click="detailModalVisible=false">关闭</button>
+            </div>
+        </div>
+        <div v-if="toastMsg" class="toast">{{ toastMsg }}</div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/vue@2.7.14/dist/vue.js"></script>
+<script>
+    // 存储key
+    const STORAGE_DISHES = 'xiaowanzi_dishes_v7';
+    const STORAGE_CART = 'xiaowanzi_cart_v7';
+    const STORAGE_ORDERS = 'xiaowanzi_orders_v7';
+    const STORAGE_THEME = 'xiaowanzi_theme_v7';
+    const STORAGE_BG = 'xiaowanzi_bg_v7';
+    const STORAGE_TITLE = 'xiaowanzi_title_v7';
+    const STORAGE_BG_OPACITY = 'xiaowanzi_bg_opacity_v7';
+    const STORAGE_CATEGORIES = 'xiaowanzi_categories_v7';
+    const STORAGE_TITLE_FONTSIZE = 'xiaowanzi_title_fontsize_v7';
+    const STORAGE_TITLE_COLOR = 'xiaowanzi_title_color_v7';
+    const STORAGE_BASE_FONT_FAMILY = 'xiaowanzi_base_font_family';
+    const STORAGE_BASE_FONT_SIZE = 'xiaowanzi_base_font_size';
+    const STORAGE_BASE_TEXT_COLOR = 'xiaowanzi_base_text_color';
+    const STORAGE_SLOGAN = 'xiaowanzi_slogan';
+
+    // 默认分类
+    const defaultCategories = [
+        { label: '全部', value: 'all' },
+        { label: '荤菜', value: 'meat' },
+        { label: '素菜', value: 'veg' },
+        { label: '汤', value: 'soup' }
+    ];
+    const defaultDishes = [
+        { id: 'd1', name: '红烧排骨', price: 48, category: 'meat', imageData: '', imageUrl: 'https://picsum.photos/id/106/70/70', ingredients: '排骨, 姜片, 酱油, 冰糖' },
+        { id: 'd2', name: '干煸四季豆', price: 22, category: 'veg', imageData: '', imageUrl: 'https://picsum.photos/id/127/70/70', ingredients: '四季豆, 肉末, 干辣椒, 花椒' },
+        { id: 'd3', name: '番茄蛋花汤', price: 18, category: 'soup', imageData: '', imageUrl: 'https://picsum.photos/id/108/70/70', ingredients: '番茄, 鸡蛋, 葱花, 香油' },
+    ];
+    const spicyOptions = ['不辣', '微辣', '中辣', '重辣'];
+
+    function loadCategories() {
+        let stored = localStorage.getItem(STORAGE_CATEGORIES);
+        if(stored) {
+            try { return JSON.parse(stored); } catch(e) { return [...defaultCategories]; }
+        }
+        return [...defaultCategories];
+    }
+    function saveCategories(cats) { localStorage.setItem(STORAGE_CATEGORIES, JSON.stringify(cats)); }
+
+    function loadDishes() {
+        let s = localStorage.getItem(STORAGE_DISHES);
+        if(s) { try { let a=JSON.parse(s); if(a.length) return a; } catch(e){} }
+        return JSON.parse(JSON.stringify(defaultDishes));
+    }
+    function saveDishes(d) { localStorage.setItem(STORAGE_DISHES, JSON.stringify(d)); }
+    function loadCart() { let s=localStorage.getItem(STORAGE_CART); try{ return s?JSON.parse(s):[]; }catch(e){return [];} }
+    function saveCart(c) { localStorage.setItem(STORAGE_CART, JSON.stringify(c)); }
+    function loadOrders() { let s=localStorage.getItem(STORAGE_ORDERS); try{ return s?JSON.parse(s):[]; }catch(e){return [];} }
+    function saveOrders(o) { localStorage.setItem(STORAGE_ORDERS, JSON.stringify(o)); }
+    function generateId() { return Date.now()+'-'+Math.random().toString(36).substr(2,6); }
+
+    new Vue({
+        el: '#app',
+        data: {
+            currentPage: 'menu',
+            selectedCategory: 'all',
+            categoryList: [],
+            dishes: [], cartItems: [], spicyOptions, showCartDrawer: false, detailModalVisible: false, currentDishDetail: null, toastMsg: '',
+            newDish: { name:'', price:0, category:'meat', imageData:'', ingredients:'' }, importJsonText: '',
+            customThemeColor: '#ff6b4a', customTitle: '小丸子的菜谱', bgImageData: '', bgOpacity: 0.3, showStyleModal: false, showCategoryModal: false, newCategoryName: '',
+            orderList: [],
+            titleFontSize: 18, titleColor: '#ffffff',
+            baseFontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
+            baseFontSize: 14,
+            baseTextColor: '#1f2d3d',
+            // 支付相关
+            showPaymentModal: false,
+            pendingOrderTotal: '0.00',
+            pendingOrderItems: null,
+            lastPaidOrder: null,
+            customSlogan: '老板吃好喝好'
+        },
+        computed: {
+            filteredDishes() { return this.selectedCategory==='all'? this.dishes : this.dishes.filter(d=>d.category===this.selectedCategory); },
+            cartTotalCount() { return this.cartItems.reduce((s,i)=>s+i.quantity,0); },
+            totalCartPrice() { return this.cartItems.reduce((s,i)=>s+(i.price*i.quantity),0).toFixed(2); },
+            bgImageStyle() { return this.bgImageData ? { backgroundImage: `url(${this.bgImageData})`, backgroundSize: 'cover', backgroundPosition: 'center' } : {}; }
+        },
+        watch: {
+            cartItems: { deep:true, handler(v){ saveCart(v); } },
+            dishes: { deep:true, handler(v){ saveDishes(v); } }
+        },
+        mounted() {
+            this.loadCategories();
+            this.loadData();
+            this.loadTheme();
+            this.loadBgSettings();
+            this.loadTitleSettings();
+            this.loadBaseFontSettings();
+            this.loadSlogan();
+            this.orderList = loadOrders().map(o=>({...o, expanded:false}));
+        },
+        methods: {
+            loadCategories() { this.categoryList = loadCategories(); },
+            saveCategoriesToStorage() { saveCategories(this.categoryList); },
+            getCategoryLabel(val) { let c = this.categoryList.find(cat=>cat.value===val); return c ? c.label : val; },
+            addCategory() {
+                let name = this.newCategoryName.trim();
+                if(!name) { this.showToast('请输入分类名称'); return; }
+                if(this.categoryList.some(c=>c.label===name)) { this.showToast('分类已存在'); return; }
+                let value = name.replace(/\s/g,'_') + '_' + Date.now();
+                this.categoryList.push({ label: name, value: value });
+                this.saveCategoriesToStorage();
+                this.newCategoryName = '';
+                this.showToast('分类已添加');
+            },
+            editCategory(cat) {
+                let newLabel = prompt('编辑分类名称', cat.label);
+                if(newLabel && newLabel.trim()) {
+                    if(this.categoryList.some(c=>c.label===newLabel.trim() && c.value!==cat.value)) { this.showToast('分类名称重复'); return; }
+                    cat.label = newLabel.trim();
+                    this.saveCategoriesToStorage();
+                    this.showToast('分类已更新');
+                }
+            },
+            deleteCategory(val) {
+                if(val === 'all') { this.showToast('“全部”分类不可删除'); return; }
+                let used = this.dishes.some(d=>d.category===val);
+                if(used) {
+                    if(confirm(`有菜品属于此分类，删除后这些菜品将移至“全部”分类，是否继续？`)) {
+                        this.dishes.forEach(d => { if(d.category === val) d.category = 'all'; });
+                        saveDishes(this.dishes);
+                        this.dishes = [...this.dishes];
+                    } else return;
+                }
+                this.categoryList = this.categoryList.filter(c=>c.value!==val);
+                this.saveCategoriesToStorage();
+                if(this.selectedCategory === val) this.selectedCategory = 'all';
+                this.showToast('分类已删除');
+            },
+            loadData() { this.dishes = loadDishes(); let cart = loadCart(); cart = cart.map(item=>{ if(!item.spicyLevel) item.spicyLevel='微辣'; if(!item.cartId) item.cartId=generateId(); return item; }); this.cartItems = cart; },
+            loadTheme() { let saved = localStorage.getItem(STORAGE_THEME); if(saved){ this.customThemeColor=saved; document.documentElement.style.setProperty('--primary-color', saved); } },
+            applyThemeColor() { document.documentElement.style.setProperty('--primary-color', this.customThemeColor); localStorage.setItem(STORAGE_THEME, this.customThemeColor); this.showToast('主题色已更新'); },
+            loadBgSettings() { let bg = localStorage.getItem(STORAGE_BG); if(bg) this.bgImageData = bg; let op = localStorage.getItem(STORAGE_BG_OPACITY); if(op) this.bgOpacity = parseFloat(op); },
+            uploadBgImage(e) { let file=e.target.files[0]; if(!file) return; let reader=new FileReader(); reader.onload=ev=>{ this.bgImageData=ev.target.result; localStorage.setItem(STORAGE_BG, this.bgImageData); this.showToast('背景已更新'); }; reader.readAsDataURL(file); },
+            clearBgImage() { this.bgImageData=''; localStorage.removeItem(STORAGE_BG); this.showToast('背景已清除'); },
+            saveBgSettings() { localStorage.setItem(STORAGE_BG_OPACITY, this.bgOpacity); },
+            loadTitleSettings() {
+                let t = localStorage.getItem(STORAGE_TITLE); if(t) this.customTitle = t;
+                let fs = localStorage.getItem(STORAGE_TITLE_FONTSIZE); if(fs) this.titleFontSize = parseInt(fs);
+                let col = localStorage.getItem(STORAGE_TITLE_COLOR); if(col) this.titleColor = col;
+                this.applyTitleStyles();
+            },
+            saveCustomTitle() { localStorage.setItem(STORAGE_TITLE, this.customTitle); this.applyTitleStyles(); },
+            saveTitleFontSize() { localStorage.setItem(STORAGE_TITLE_FONTSIZE, this.titleFontSize); this.applyTitleStyles(); },
+            saveTitleColor() { localStorage.setItem(STORAGE_TITLE_COLOR, this.titleColor); this.applyTitleStyles(); },
+            applyTitleStyles() { document.documentElement.style.setProperty('--header-font-size', this.titleFontSize + 'px'); document.documentElement.style.setProperty('--header-color', this.titleColor); },
+            loadBaseFontSettings() {
+                let ff = localStorage.getItem(STORAGE_BASE_FONT_FAMILY); if(ff) this.baseFontFamily = ff;
+                let fs = localStorage.getItem(STORAGE_BASE_FONT_SIZE); if(fs) this.baseFontSize = parseInt(fs);
+                let col = localStorage.getItem(STORAGE_BASE_TEXT_COLOR); if(col) this.baseTextColor = col;
+                this.applyBaseFont();
+            },
+            saveBaseFontFamily() { localStorage.setItem(STORAGE_BASE_FONT_FAMILY, this.baseFontFamily); this.applyBaseFont(); },
+            saveBaseFontSize() { localStorage.setItem(STORAGE_BASE_FONT_SIZE, this.baseFontSize); this.applyBaseFont(); },
+            saveBaseTextColor() { localStorage.setItem(STORAGE_BASE_TEXT_COLOR, this.baseTextColor); this.applyBaseFont(); },
+            applyBaseFont() {
+                document.documentElement.style.setProperty('--base-font-family', this.baseFontFamily);
+                document.documentElement.style.setProperty('--base-font-size', this.baseFontSize + 'px');
+                document.documentElement.style.setProperty('--base-text-color', this.baseTextColor);
+            },
+            loadSlogan() {
+                let s = localStorage.getItem(STORAGE_SLOGAN);
+                if(s) this.customSlogan = s;
+            },
+            saveCustomSlogan() {
+                localStorage.setItem(STORAGE_SLOGAN, this.customSlogan);
+                this.showToast('标语已更新');
+            },
+            showToast(msg,time=1200){ this.toastMsg=msg; setTimeout(()=>this.toastMsg='', time); },
+            toggleCartDrawer(){ this.showCartDrawer=!this.showCartDrawer; },
+            onUploadImage(e,obj){ let file=e.target.files[0]; if(file){ let reader=new FileReader(); reader.onload=ev=>{ obj.imageData=ev.target.result; this.$forceUpdate(); }; reader.readAsDataURL(file); } },
+            openImageUploadForDish(dish){ let input=document.createElement('input'); input.type='file'; input.accept='image/*'; input.onchange=e=>{ let file=e.target.files[0]; if(file){ let reader=new FileReader(); reader.onload=ev=>{ dish.imageData=ev.target.result; this.updateDish(dish); this.showToast('图片已更新'); }; reader.readAsDataURL(file); } }; input.click(); },
+            editIngredients(dish){ let newIng=prompt('主要食材', dish.ingredients); if(newIng!==null) dish.ingredients=newIng; this.updateDish(dish); },
+            openAddToCart(dish){ let qty=parseInt(prompt('数量',1)); if(isNaN(qty)||qty<1) qty=1; if(qty>99) qty=99; let spicyIdx=prompt('辣度:0不辣1微辣2中辣3重辣',1); let spicyLevel='微辣'; if(spicyIdx!==null){ let idx=parseInt(spicyIdx); if(idx===0) spicyLevel='不辣'; else if(idx===2) spicyLevel='中辣'; else if(idx===3) spicyLevel='重辣'; else spicyLevel='微辣'; } this.cartItems.push({ cartId:generateId(), dishId:dish.id, name:dish.name, price:dish.price, quantity:qty, spicyLevel, imageData:dish.imageData }); this.showToast(`添加 ${dish.name} x${qty}`); this.updateCartStorage(); this.showCartDrawer=true; },
+            changeQty(item,delta){ let n=item.quantity+delta; if(n<1) n=1; if(n>99) n=99; item.quantity=n; this.updateCartStorage(); },
+            removeCartItem(idx){ this.cartItems.splice(idx,1); this.updateCartStorage(); this.showToast('已移除'); },
+            updateCartStorage(){ saveCart(this.cartItems); this.cartItems=[...this.cartItems]; },
+            showPaymentDialog() {
+                if(this.cartItems.length === 0){ this.showToast('购物车空空'); return; }
+                this.pendingOrderTotal = this.totalCartPrice;
+                this.pendingOrderItems = JSON.parse(JSON.stringify(this.cartItems));
+                this.showPaymentModal = true;
+            },
+            confirmPayment(method) {
+                this.showPaymentModal = false;
+                const now = new Date();
+                const orderDate = `${now.getFullYear()}-${(now.getMonth()+1).toString().padStart(2,'0')}-${now.getDate().toString().padStart(2,'0')} ${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}:${now.getSeconds().toString().padStart(2,'0')}`;
+                const paymentTime = orderDate;
+                const total = this.pendingOrderTotal;
+                const orderItems = this.pendingOrderItems.map(i => ({
+                    name: i.name,
+                    quantity: i.quantity,
+                    price: i.price,
+                    spicyLevel: i.spicyLevel
+                }));
+                const newOrder = {
+                    id: generateId(),
+                    orderDate: orderDate,
+                    totalAmount: total,
+                    items: orderItems,
+                    paymentMethod: method,
+                    paymentStatus: 'paid',
+                    paymentTime: paymentTime,
+                    expanded: false
+                };
+                this.orderList.unshift(newOrder);
+                saveOrders(this.orderList);
+                this.cartItems = [];
+                saveCart([]);
+                this.showCartDrawer = false;
+                this.lastPaidOrder = newOrder;
+                this.currentPage = 'paymentSuccess';
+                this.showToast(`支付成功！`);
+            },
+            backToMenu() {
+                this.currentPage = 'menu';
+                this.lastPaidOrder = null;
+            },
+            showDetailModal(dish){ this.currentDishDetail=dish; this.detailModalVisible=true; },
+            addDishAdmin(){ if(!this.newDish.name.trim()){ this.showToast('菜名'); return; } if(!this.newDish.price||this.newDish.price<=0){ this.showToast('价格有效'); return; } this.dishes.push({ id:generateId(), name:this.newDish.name, price:this.newDish.price, category:this.newDish.category, imageData:this.newDish.imageData||'', ingredients:this.newDish.ingredients||'美味食材' }); this.newDish={ name:'', price:0, category:'meat', imageData:'', ingredients:'' }; this.showToast('已添加'); },
+            updateDish(dish){ saveDishes(this.dishes); this.showToast(`已更新`); },
+            deleteDish(id){ if(confirm('删除？')){ this.dishes=this.dishes.filter(d=>d.id!==id); saveDishes(this.dishes); this.showToast('已删除'); } },
+            importDishesJson(){ try{ let arr=JSON.parse(this.importJsonText); if(!Array.isArray(arr)) throw new Error(); let newList=arr.map((item,idx)=>({ id:generateId()+idx, name:item.name, price:Number(item.price)||0, category:item.category, imageData:item.imageData||'', ingredients:item.ingredients||'美味食材' })); if(newList.length) this.dishes=newList; saveDishes(this.dishes); this.showToast(`导入${newList.length}道`); this.importJsonText=''; }catch(e){ this.showToast('JSON错误'); } },
+            exportDishesJson(){ let data=this.dishes.map(({name,price,category,imageData,ingredients})=>({name,price,category,imageData,ingredients})); let str=JSON.stringify(data,null,2); navigator.clipboard.writeText(str); this.importJsonText=str; this.showToast('已复制'); },
+            deleteSingleOrder(id){ if(confirm('删除此订单？')){ this.orderList=this.orderList.filter(o=>o.id!==id); saveOrders(this.orderList); this.showToast('已删除'); } },
+            deleteAllOrders(){ if(confirm('删除全部订单？')){ this.orderList=[]; saveOrders([]); this.showToast('已清空订单'); } }
+        }
+    });
+</script>
+</body>
+</html>
